@@ -63,6 +63,12 @@
         },
         "$other": {
           ".validate": false
+        },
+        "hut": {
+          ".validate": "newData.isString() && newData.val().length <= 60"
+        },
+        "hutName": {
+          ".validate": "newData.isString() && newData.val().length <= 100"
         }
       }
     },
@@ -198,6 +204,31 @@
         },
         "updatedAt": {
           ".validate": "true"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "availability": {
+      ".read": true,
+      ".write": "auth != null && (auth.token.email.toLowerCase() === 'ali4@gmail.com')",
+      "$availId": {
+        ".validate": "newData.hasChildren(['hut','date'])",
+        "hut": {
+          ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_-]+$/)"
+        },
+        "date": {
+          ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)"
+        },
+        "bookingId": {
+          ".validate": "newData.isString() && newData.val().length <= 80"
+        },
+        "source": {
+          ".validate": "newData.val() === 'booking' || newData.val() === 'manual'"
+        },
+        "note": {
+          ".validate": "newData.isString() && newData.val().length <= 120"
         },
         "$other": {
           ".validate": false

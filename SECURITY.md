@@ -30,6 +30,10 @@ Policy" messages, rename the header key to `Content-Security-Policy` to enforce 
 6. **App Check** (Firebase → App Check → reCAPTCHA v3, then enforce for Firestore) is the proper defence against bots writing to your database. Not enabled by default.
 7. Set a **budget alert** and enable **Firestore backups/exports** in Google Cloud.
 
+## Availability data
+The public `availability` collection (which hut/day is taken) is readable by everyone and writable only by admins. It deliberately contains
+only the hut id, the date, a booking id and a source flag — never a name, phone or email.
+
 ## Known limits
 - Form spam protection is client-side (honeypot/cooldown): it stops casual bots, not a determined script — use App Check for that.
 - Pictures are stored inside database documents (data URLs), so keep them small; Firebase Storage would be better for many large photos.

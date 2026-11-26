@@ -166,6 +166,21 @@
   const nav = $('.tbhk-nav');
   if (nav && !$('.hero')) { nav.classList.add('scrolled'); nav.dataset.forceScrolled = '1'; }
 
+  /* ---------- FAQ: keyboard-accessible, animated accordion ---------- */
+  $$('.faq-item').forEach((item) => {
+    const q = item.querySelector('.faq-q'), ans = item.querySelector('.faq-a');
+    if (!q || !ans) return;
+    q.setAttribute('role', 'button'); q.setAttribute('tabindex', '0'); q.setAttribute('aria-expanded', 'false');
+    const sync = () => {
+      const open = item.classList.contains('open');
+      q.setAttribute('aria-expanded', String(open));
+      ans.style.maxHeight = open ? (ans.scrollHeight + 40) + 'px' : '0px';
+    };
+    new MutationObserver(sync).observe(item, { attributes: true, attributeFilter: ['class'] });   // main.js toggles .open on click
+    q.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); item.classList.toggle('open'); } });
+    ans.style.maxHeight = '0px';
+  });
+
   /* ---------- Active state on desktop nav ---------- */
   $$('.tbhk-nav .nav-link').forEach(a => {
     if ((a.getAttribute('href') || '').toLowerCase() === page) a.classList.add('active');

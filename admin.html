@@ -194,13 +194,24 @@
               <button class="btn-sm-tbhk" id="calNext" aria-label="Next month"><i class="fa-solid fa-chevron-right"></i></button>
             </div>
           </div>
-          <div class="cal-legend"><span><i class="dot gold"></i>Pending</span><span><i class="dot green"></i>Confirmed</span><span><i class="dot red"></i>Cancelled</span></div>
+          <div class="cal-toolbar"><label for="calHutFilter" class="eyebrow">Hut</label><select id="calHutFilter"><option value="">All huts</option></select></div>
+          <div class="cal-legend"><span><i class="dot gold"></i>Pending</span><span><i class="dot green"></i>Confirmed</span><span><i class="dot red"></i>Cancelled</span><span><i class="fa-solid fa-lock lg-lock"></i>Booked on public calendar</span><span><i class="fa-solid fa-ban lg-ban"></i>Blocked by you</span></div>
           <div class="cal-dow"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div>
           <div class="cal-grid" id="calGrid"></div>
         </div>
         <div class="admin-panel-card">
           <div class="admin-panel-head"><h3><i class="fa-regular fa-clock"></i> <span id="calDayTitle">Select a day</span></h3></div>
           <div class="recent-list" id="calDayList"></div>
+          <div class="blk-form">
+            <h4><i class="fa-solid fa-ban"></i> Block a date</h4>
+            <p>Reserve a hut for a walk-in, a phone booking or maintenance, so nobody can book it online that day.</p>
+            <div class="blk-grid">
+              <select id="blkHut" aria-label="Hut to block"></select>
+              <input type="date" id="blkDate" aria-label="Date to block">
+              <input type="text" id="blkNote" maxlength="100" placeholder="Note (optional)" aria-label="Note">
+              <button type="button" class="btn-tbhk btn-sunset" id="blkAdd"><i class="fa-solid fa-lock"></i> Block date</button>
+            </div>
+          </div>
         </div>
       </div>
     </section>

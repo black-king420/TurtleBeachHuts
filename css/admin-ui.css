@@ -612,3 +612,24 @@ html[data-theme="dark"] .diag-result.ok{color:#7be0ae;}html[data-theme="dark"] .
 /* Home-carousel tag on the first 8 gallery pictures */
 .gal-home{position:absolute;right:8px;top:8px;display:inline-flex;gap:.3rem;align-items:center;background:var(--grad-sunset);color:#fff;font:800 .65rem var(--font-body);padding:.2rem .55rem;border-radius:99px;box-shadow:0 6px 14px -6px rgba(193,68,14,.8);}
 .gal-img .chip-btn.del{top:auto;bottom:8px;}
+
+/* ---------- availability on the admin calendar ---------- */
+.cal-toolbar{display:flex;align-items:center;gap:.7rem;margin-bottom:.8rem;}
+.cal-toolbar select{flex:1;max-width:320px;border-radius:14px;padding:.55rem .9rem;border:1.5px solid rgba(16,48,47,.14);background:var(--shell);min-height:42px;font:600 .88rem var(--font-body);color:var(--ink);}
+.lg-lock{color:#C1440E;margin-right:.35rem;}.lg-ban{color:#6b7f7e;margin-right:.35rem;}
+.cal-cell .lock{position:absolute;left:.45rem;bottom:.4rem;font-size:.72rem;color:#C1440E;}
+.cal-cell.manual .lock{color:#6b7f7e;}
+.cal-cell.locked{background:repeating-linear-gradient(135deg,rgba(193,68,14,.13) 0 6px,rgba(193,68,14,.05) 6px 12px);}
+.cal-cell.locked.manual{background:repeating-linear-gradient(135deg,rgba(107,127,126,.2) 0 6px,rgba(107,127,126,.08) 6px 12px);}
+.av-item{display:flex;align-items:center;gap:.8rem;padding:.7rem .8rem;border-radius:16px;background:rgba(193,68,14,.08);border:1px dashed rgba(193,68,14,.45);}
+.av-item.manual{background:rgba(107,127,126,.12);border-color:rgba(107,127,126,.5);}
+.av-item>i{width:36px;height:36px;flex:0 0 36px;border-radius:12px;display:grid;place-items:center;color:#fff;background:#C1440E;}
+.av-item.manual>i{background:#6b7f7e;}
+.blk-form{margin-top:1.2rem;padding:1rem;border-radius:20px;background:var(--shell);border:1px solid var(--glass-border);}
+.blk-form h4{font-size:1rem;margin:0 0 .3rem;display:flex;gap:.5rem;align-items:center;}
+.blk-form h4 i{color:var(--sunset-deep);}
+.blk-form p{font-size:.82rem;color:var(--ink-soft);margin:0 0 .8rem;line-height:1.5;}
+.blk-grid{display:grid;gap:.5rem;}
+.blk-grid select,.blk-grid input{width:100%;min-height:44px;border-radius:12px;border:1.5px solid rgba(16,48,47,.14);background:var(--white);padding:.5rem .8rem;font:500 .9rem var(--font-body);color:var(--ink);}
+.blk-grid .btn-tbhk{justify-content:center;}
+html[data-theme="dark"] .av-item{background:rgba(232,114,44,.14);}

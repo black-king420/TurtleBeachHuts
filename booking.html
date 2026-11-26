@@ -58,7 +58,7 @@
   </div>
 </nav>
 
-<header class="section" style="padding-top:9rem;padding-bottom:1rem;">
+<header class="section" id="bookingHeader" style="padding-top:9rem;padding-bottom:1rem;">
   <div class="container text-center">
     <span class="eyebrow">Booking</span>
     <h1 class="mt-2" style="font-size:clamp(2rem,4vw,3rem);">Reserve your hut</h1>
@@ -71,8 +71,14 @@
       <div class="col-lg-5">
         <div class="card-tbhk p-4">
           <h5>Availability</h5>
-          <p style="font-size:.82rem;color:rgba(16,48,47,.65);">Shaded dates are already booked. Live sync to Firestore keeps this current — see README for setup.</p>
+          <p style="font-size:.82rem;color:var(--ink-soft);">Choose a hut to see which days are free. Days marked <b>Booked</b> have been confirmed for someone else.</p>
+          <label class="eyebrow mb-1" for="calHut">Hut</label>
+          <select class="form-control-tbhk mb-3" id="calHut" aria-label="Choose a hut to check availability"></select>
           <div id="calendar"></div>
+          <div class="cal-legend2">
+            <span><i class="lg avail"></i>Available</span><span><i class="lg booked"></i>Booked</span>
+            <span><i class="lg mine"></i>Your booking</span><span><i class="lg picked"></i>Selected</span>
+          </div>
         </div>
       </div>
 
@@ -96,6 +102,8 @@
           <h5 class="mb-3">Booking details</h5>
           <form id="bookingForm" class="row g-3">
             <div class="hp" aria-hidden="true"><label>Website<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+            <div class="col-12"><label class="eyebrow mb-1" for="bHut">Hut</label>
+              <select class="form-control-tbhk" id="bHut" required></select></div>
             <div class="col-md-6"><label class="eyebrow mb-1">Full name</label><input required class="form-control-tbhk" id="bName" maxlength="120" autocomplete="name"></div>
             <div class="col-md-6"><label class="eyebrow mb-1">Phone</label><input required class="form-control-tbhk" id="bPhone" maxlength="40" autocomplete="tel"></div>
             <div class="col-md-6"><label class="eyebrow mb-1">WhatsApp</label><input class="form-control-tbhk" id="bWhatsapp" maxlength="40"></div>
@@ -128,11 +136,40 @@
   </div>
 </section>
 
-<section class="success-screen container" id="thankYouScreen">
-  <div class="success-check mx-auto" style="color:var(--lagoon);background:var(--shell);"><i class="fa-solid fa-check"></i></div>
-  <h2 class="mt-3">Thank you, <span id="tyName">guest</span>!</h2>
-  <p style="color:rgba(16,48,47,.7);max-width:480px;margin:0 auto;">Your booking request for <strong id="tyPackage"></strong> on <strong id="tyDate"></strong> has been received. Our team will confirm on WhatsApp within a few hours.</p>
-  <a href="booking.html" class="btn-tbhk btn-sunset mt-4">View my bookings</a> <a href="home.html" class="btn-tbhk btn-outline-tbhk mt-4">Back to home</a>
+<section class="success-screen container" id="thankYouScreen" aria-live="polite">
+  <div class="ty-wrap">
+    <div class="ty-check"><i class="fa-solid fa-check"></i></div>
+    <h2 class="mt-3">Request received, <span id="tyName">guest</span>!</h2>
+    <p class="ty-lead">Thank you — we've got your booking request. It isn't confirmed yet: once the admin approves it, the day is reserved for you on the calendar.</p>
+
+    <article class="ty-ticket" id="tyTicket">
+      <div class="ty-ticket-head">
+        <span class="ty-hut"><i class="fa-solid fa-umbrella-beach"></i> <b id="tyHut">Your hut</b></span>
+        <span class="ty-status"><i class="fa-regular fa-clock"></i> Pending approval</span>
+      </div>
+      <div class="ty-grid">
+        <div><span>Date</span><b id="tyDate">—</b></div>
+        <div><span>Time</span><b id="tyTime">—</b></div>
+        <div><span>Guests</span><b id="tyGuests">—</b></div>
+        <div><span>Package</span><b id="tyPackage">—</b></div>
+      </div>
+      <div class="ty-cut"><i></i><i></i></div>
+      <div class="ty-foot"><span>Reference</span><code id="tyRef">—</code></div>
+    </article>
+
+    <ol class="ty-steps">
+      <li class="done"><i class="fa-solid fa-check"></i><div><b>Request sent</b><span>We have your details.</span></div></li>
+      <li><i>2</i><div><b>Admin approval</b><span>Usually within a few hours — we'll message you on WhatsApp.</span></div></li>
+      <li><i>3</i><div><b>Day reserved</b><span>Your date appears as <em>Booked</em> on the calendar.</span></div></li>
+    </ol>
+
+    <div class="ty-actions">
+      <a class="btn-tbhk btn-sunset" id="tyWa" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> Message Zeeshan</a>
+      <button type="button" class="btn-tbhk btn-outline-tbhk" id="tyIcs"><i class="fa-regular fa-calendar-plus"></i> Add to calendar</button>
+      <button type="button" class="btn-tbhk btn-outline-tbhk" onclick="window.print()"><i class="fa-solid fa-print"></i> Print</button>
+    </div>
+    <p class="ty-links"><a href="booking.html">View my bookings</a> · <a href="home.html">Back to home</a></p>
+  </div>
 </section>
 
 <footer class="tbhk-footer">
@@ -194,62 +231,84 @@
 <script type="module" src="js/firebase-config.js"></script>
 <script src="js/data-store.js"></script>
 <script src="js/catalog.js"></script>
+<script src="js/content.js"></script>
 
 <script src="js/main.js"></script>
 <script src="js/session.js"></script>
 <script>
   document.addEventListener('DOMContentLoaded', () => {
-    // const calEl = document.getElementById('calendar');
-    // let calendar = null;
-    // let bookedDates = [];
+    // ---------- availability calendar: shows real booked days for the chosen hut ----------
+    window.tbhkBooking = { mine: [], refresh() {} };
+    (function availabilityCalendar() {
+      const calEl = document.getElementById('calendar');
+      const calHut = document.getElementById('calHut'), formHut = document.getElementById('bHut'), bDate = document.getElementById('bDate');
+      const pad = n => String(n).padStart(2, '0');
+      const isoLocal = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());   // local date — avoids the UTC off-by-one
+      const todayISO = isoLocal(new Date());
+      let availability = [], huts = [], calendar = null, firstHuts = true;
+      const esc2 = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+      const toast = (m, t) => window.tbhkToast && window.tbhkToast(m, t || 'info');
+      const hutId = () => (formHut && formHut.value) || (calHut && calHut.value) || '';
+      const taken = iso => availability.some(a => a.hut === hutId() && a.date === iso);
+      const mineStatus = iso => { const b = window.tbhkBooking.mine.find(x => x.hut === hutId() && x.date === iso && x.status !== 'Cancelled'); return b ? b.status : ''; };
+      window.tbhkBooking.isTaken = taken; window.tbhkBooking.hutId = hutId;
 
-    // function paintCalendar() {
-    //   if (calendar) { calendar.render(); return; }
-    //   if (!window.FullCalendar || !calEl) return;
-    //   calendar = new FullCalendar.Calendar(calEl, {
-    //     initialView: 'dayGridMonth',
-    //     height: 'auto',
-    //     headerToolbar: { left: 'prev', center: 'title', right: 'next' },
-    //     dayCellClassNames: (arg) => {
-    //       const iso = arg.date.toISOString().slice(0,10);
-    //       return bookedDates.includes(iso) ? ['tbhk-booked'] : [];
-    //     },
-    //     dateClick: (info) => {
-    //       if (!bookedDates.includes(info.dateStr)) document.getElementById('bDate').value = info.dateStr;
-    //     },
-    //   });
-    //   calendar.render();
-    // }
+      function classes(arg) {
+        const iso = isoLocal(arg.date), c = [];
+        if (iso < todayISO) c.push('tbhk-past'); else if (taken(iso)) c.push('tbhk-booked');
+        const m = mineStatus(iso); if (m) c.push(m === 'Confirmed' ? 'tbhk-mine-ok' : 'tbhk-mine-pending');
+        if (bDate && bDate.value === iso) c.push('tbhk-picked');
+        return c;
+      }
+      function refresh() { if (calendar) calendar.setOption('dayCellClassNames', (arg) => classes(arg)); }
+      window.tbhkBooking.refresh = refresh;
 
-    // // Live-sync booked dates from Firestore (or localStorage in demo mode).
-    // if (window.TBHKStore) {
-    //   window.TBHKStore.subscribeBookings((rows) => {
-    //     bookedDates = rows.filter(b => b.status !== 'Cancelled' && b.date).map(b => b.date);
-    //     paintCalendar();
-    //     if (calendar) calendar.render();
-    //   });
-    // } else {
-    //   paintCalendar();
-    // }
-    const calEl = document.getElementById('calendar');
-    if (window.FullCalendar && calEl) {
-      // Demo-booked dates. In production, populate this array from a
-      // Firestore query (see README: "Wiring the calendar to Firestore").
-      const booked = ['2026-08-05','2026-08-06','2026-08-14','2026-08-22'];
-      const calendar = new FullCalendar.Calendar(calEl, {
-        initialView: 'dayGridMonth',
-        height: 'auto',
-        headerToolbar: { left: 'prev', center: 'title', right: 'next' },
-        dayCellClassNames: (arg) => {
-          const iso = arg.date.toISOString().slice(0,10);
-          return booked.includes(iso) ? ['tbhk-booked'] : [];
-        },
-        dateClick: (info) => {
-          if (!booked.includes(info.dateStr)) document.getElementById('bDate').value = info.dateStr;
-        },
-      });
-      calendar.render();
-    }
+      if (window.FullCalendar && calEl) {
+        calendar = new FullCalendar.Calendar(calEl, {
+          initialView: 'dayGridMonth', height: 'auto', firstDay: 0,
+          headerToolbar: { left: 'prev', center: 'title', right: 'next' },
+          dayCellClassNames: (arg) => classes(arg),
+          dateClick: (info) => {
+            const iso = info.dateStr;
+            if (iso < todayISO) return toast('Please choose a date from today onwards.');
+            if (taken(iso)) return toast('That day is already booked for this hut — please choose another date.', 'error');
+            bDate.value = iso; bDate.dispatchEvent(new Event('input', { bubbles: true })); refresh();
+          },
+        });
+        calendar.render();
+      }
+
+      // ---- huts (Beach Huts page data; admin-managed) ----
+      function fillHuts(list) {
+        huts = list.filter(h => h.visible);
+        const keep = hutId();
+        const opts = huts.map(h => `<option value="${esc2(h.id)}">${esc2(h.name)}</option>`).join('');
+        formHut.innerHTML = opts; calHut.innerHTML = opts;
+        let pick = keep && huts.some(h => h.id === keep) ? keep : (huts[0] && huts[0].id) || '';
+        if (firstHuts) {                                       // ?hut=Name or id from the Beach Huts page
+          const want = new URLSearchParams(location.search).get('hut');
+          const f = want && huts.find(h => h.name === want || h.id === want); if (f) pick = f.id;
+          firstHuts = false;
+        }
+        formHut.value = pick; calHut.value = pick; refresh(); formHut.dispatchEvent(new Event('change'));
+      }
+      if (window.TBHKContent) window.TBHKContent.huts.subscribe(fillHuts);
+      const syncFrom = (src, dst) => src.addEventListener('change', () => { dst.value = src.value; refresh(); checkDate(); });
+      syncFrom(formHut, calHut); syncFrom(calHut, formHut);
+
+      // ---- real availability (public list of booked hut/days) ----
+      if (window.TBHKStore) window.TBHKStore.subscribeAvailability(rows => { availability = rows; refresh(); checkDate(); });
+
+      // ---- chosen date must be today or later and not booked ----
+      bDate.min = todayISO;
+      function checkDate() {
+        const v = bDate.value;
+        if (v && (v < todayISO || taken(v))) bDate.setCustomValidity(v < todayISO ? 'Please choose a future date.' : 'That day is already booked for this hut.');
+        else bDate.setCustomValidity('');
+      }
+      bDate.addEventListener('change', () => { checkDate(); if (bDate.value && !bDate.checkValidity()) toast(bDate.validationMessage, 'error'); refresh(); });
+      window.tbhkBooking.checkDate = checkDate;
+    })();
 
     // ---------- booking requires a real account (guests browse freely) ----------
     const form = document.getElementById('bookingForm');
@@ -275,12 +334,13 @@
         g('bsPrice').textContent = it ? window.TBHKCatalog.fmtPrice(it) : '—';
         const guests = (Number(g('bAdults') && g('bAdults').value) || 0) + (Number(g('bChildren') && g('bChildren').value) || 0);
         const bits = [];
+        const hs = g('bHut') && g('bHut').selectedOptions[0]; if (hs && hs.text) bits.push(hs.text);
         if (g('bDate') && g('bDate').value) bits.push(fmt(g('bDate').value));
         if (g('bTime') && g('bTime').value) bits.push(g('bTime').value);
         if (guests) bits.push(guests + (guests === 1 ? ' guest' : ' guests'));
         g('bsMeta').textContent = bits.length ? bits.join(' · ') : 'Pick a date and party size below';
       }
-      ['bPackage', 'bDate', 'bTime', 'bAdults', 'bChildren'].forEach(id => { const el = g(id); if (el) { el.addEventListener('input', paint); el.addEventListener('change', paint); } });
+      ['bHut', 'bPackage', 'bDate', 'bTime', 'bAdults', 'bChildren'].forEach(id => { const el = g(id); if (el) { el.addEventListener('input', paint); el.addEventListener('change', paint); } });
       if (window.TBHKCatalog) window.TBHKCatalog.subscribe(paint);
       paint();
     })();
@@ -299,18 +359,21 @@
       // my bookings
       const box = document.getElementById('myBookings'), list = document.getElementById('myBookingsList');
       window.TBHKStore.subscribeMyBookings(rows => {
+        window.tbhkBooking.mine = rows; window.tbhkBooking.refresh();
         if (!rows.length) { box.classList.add('d-none'); return; }
         box.classList.remove('d-none');
         list.innerHTML = rows.slice(0, 6).map(r => {
           const st = String(r.status || 'Pending'), cls = ['confirmed','cancelled'].includes(st.toLowerCase()) ? st.toLowerCase() : '';
-          return `<div class="my-book"><div class="mb-main"><strong>${esc(r.package)}</strong><small>${esc(r.date || 'No date')}${r.time ? ' · ' + esc(r.time) : ''}</small></div><span class="mb-pill ${cls}">${esc(st)}</span></div>`;
+          return `<div class="my-book"><div class="mb-main"><strong>${esc(r.hutName || r.package)}</strong><small>${esc(r.hutName ? r.package + ' · ' : '')}${esc(r.date || 'No date')}${r.time ? ' · ' + esc(r.time) : ''}</small></div><span class="mb-pill ${cls}">${esc(st)}</span></div>`;
         }).join('');
       });
     });
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
-      if (window.tbhkGuard.trapped(form)) { return; }                       // bot: silently drop
+      if (window.tbhkGuard.trapped(form)) { return; }
+      if (window.tbhkBooking.checkDate) window.tbhkBooking.checkDate();
+      if (!form.reportValidity()) return;                                  // includes the "already booked" date check                       // bot: silently drop
       const wait = window.tbhkGuard.cooldown('booking', 15000);
       if (wait) { window.tbhkToast && window.tbhkToast('Please wait ' + wait + 's before sending another booking.', 'info'); return; }
       const btn = document.getElementById('bookingSubmit');
@@ -327,6 +390,8 @@
         adults: document.getElementById('bAdults').value,
         children: document.getElementById('bChildren').value,
         package: document.getElementById('bPackage').value,
+        hut: document.getElementById('bHut').value,
+        hutName: (document.getElementById('bHut').selectedOptions[0] || {}).text || '',
         request: document.getElementById('bRequest').value,
         coupon: document.getElementById('bCoupon').value,
       };
@@ -334,13 +399,41 @@
       try {
         const booking = await window.TBHKStore.addBooking(bookingInput);
         document.getElementById('bookingSection').style.display = 'none';
-        document.getElementById('tyName').textContent = booking.name || 'guest';
-        document.getElementById('tyPackage').textContent = booking.package;
-        document.getElementById('tyDate').textContent = booking.date || 'your selected date';
+        const hd = document.getElementById('bookingHeader'); if (hd) hd.style.display = 'none';
+        const T = (id, v) => { document.getElementById(id).textContent = v; };
+        const guests = (Number(booking.adults) || 0) + (Number(booking.children) || 0);
+        const when = booking.date ? new Date(booking.date + 'T00:00:00') : null;
+        T('tyName', (booking.name || 'guest').split(' ')[0]);
+        T('tyHut', booking.hutName || 'Your hut');
+        T('tyPackage', booking.package || '—');
+        T('tyDate', when && !isNaN(when) ? when.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }) : 'To be arranged');
+        T('tyTime', booking.time || 'Flexible');
+        T('tyGuests', guests ? guests + (guests === 1 ? ' guest' : ' guests') : '—');
+        T('tyRef', '#' + String(booking.id || '').slice(-6).toUpperCase());
+        // WhatsApp the host with the booking details already written
+        const msg = ['Assalam o Alaikum Zeeshan, I just sent a booking request:', '',
+          'Hut: ' + (booking.hutName || '-'), 'Package: ' + (booking.package || '-'), 'Date: ' + (booking.date || '-') + (booking.time ? ' at ' + booking.time : ''),
+          'Guests: ' + (guests || '-'), 'Name: ' + (booking.name || '-'), 'Ref: ' + document.getElementById('tyRef').textContent].join('\n');
+        document.getElementById('tyWa').href = 'https://wa.me/923252282556?text=' + encodeURIComponent(msg);
+        // downloadable calendar entry (.ics) for the requested day
+        document.getElementById('tyIcs').onclick = () => {
+          if (!booking.date) return window.tbhkToast && window.tbhkToast('No date was chosen yet.', 'info');
+          const d = booking.date.replace(/-/g, ''), next = new Date(booking.date + 'T00:00:00'); next.setDate(next.getDate() + 1);
+          const e = next.getFullYear() + String(next.getMonth() + 1).padStart(2, '0') + String(next.getDate()).padStart(2, '0');
+          const esc = s => String(s).replace(/([,;\\])/g, '\\$1').replace(/\n/g, '\\n');
+          const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Turtle Beach Huts Karachi//EN', 'BEGIN:VEVENT',
+            'UID:' + (booking.id || Date.now()) + '@turtlebeachhutskarachi', 'DTSTAMP:' + new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z',
+            'DTSTART;VALUE=DATE:' + d, 'DTEND;VALUE=DATE:' + e,
+            'SUMMARY:' + esc('Turtle Beach Huts — ' + (booking.hutName || booking.package)),
+            'DESCRIPTION:' + esc('Package: ' + booking.package + (booking.time ? '\nTime: ' + booking.time : '') + '\nStatus: pending approval\nRef: ' + document.getElementById('tyRef').textContent),
+            'LOCATION:Karachi Beach\\, Karachi\\, Pakistan', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+          const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })); a.download = 'turtle-beach-booking.ics'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+        };
         document.getElementById('thankYouScreen').classList.add('show');
         window.scrollTo({top:0, behavior:'smooth'});
       } catch (err) {
         btn.disabled = false; btn.innerHTML = original;
+        if (err && (err.code === 'DATE_TAKEN' || err.code === 'permission-denied')) { window.tbhkToast && window.tbhkToast('That day may have just been booked — please pick another date.', 'error'); window.tbhkBooking.refresh(); return; }
         if (err && err.code === 'AUTH_REQUIRED') { showGate(true); window.scrollTo({top: 0, behavior: 'smooth'}); return; }
         window.tbhkToast && window.tbhkToast("Couldn't submit booking — please try again.", 'error');
       }

@@ -19,7 +19,31 @@
 
   const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-  window.TBHKAdmin = { bookings: () => bookings, messages: () => messages, esc: (v) => esc(v) };
+  /* ----- Approving a booking reserves its hut/day on the public calendar; cancelling or deleting frees it ----- */
+  const toast = (m, t) => window.tbhkToast && window.tbhkToast(m, t);
+  async function setStatus(id, status) {
+    const b = bookings.find((x) => String(x.id) === String(id));
+    if (!b) return { ok: false };
+    const S = window.TBHKStore, has = b.hut && b.date;
+    if (status === "Confirmed") {
+      if (has) {
+        const r = await S.blockDate({ hut: b.hut, date: b.date, bookingId: String(b.id), source: "booking" });
+        if (!r.ok) { toast(`${b.hutName || "That hut"} is already booked on ${b.date} — it can't be approved twice.`, "error"); return { ok: false, conflict: true }; }
+      } else {
+        toast("Approved. (No hut was chosen, so no calendar date was reserved.)", "info");
+      }
+    } else if (has) {
+      await S.releaseDate({ hut: b.hut, date: b.date, bookingId: String(b.id) });    // Cancelled / back to Pending frees the day
+    }
+    await S.updateBookingStatus(id, status);
+    return { ok: true };
+  }
+  async function removeBooking(id) {
+    const b = bookings.find((x) => String(x.id) === String(id));
+    if (b && b.hut && b.date) await window.TBHKStore.releaseDate({ hut: b.hut, date: b.date, bookingId: String(b.id) });
+    await window.TBHKStore.deleteBooking(id);
+  }
+  window.TBHKAdmin = { bookings: () => bookings, messages: () => messages, esc: (v) => esc(v), setStatus, removeBooking };
   let bookings = [];
   let messages = [];
   let chart = null;
@@ -224,7 +248,7 @@
           <td data-label="Guest"><div class="guest-cell"><span class="recent-avatar sm">${esc((b.name || "?").trim().charAt(0).toUpperCase() || "?")}</span><div><strong>${esc(b.name || "—")}</strong><div class="sub-id">${esc(b.id)}</div></div></div></td>
           <td data-label="Contact">${esc(b.phone || "—")}${b.whatsapp ? `<div style="font-size:.72rem;color:var(--ink-faint);">WA: ${esc(b.whatsapp)}</div>` : ""}</td>
           <td data-label="Email">${esc(b.email || "—")}</td>
-          <td data-label="Package"><span class="pkg-chip">${esc(b.package || "—")}</span></td>
+          <td data-label="Package"><span class="pkg-chip">${esc(b.package || "—")}</span>${b.hutName ? `<div class="sub-id"><i class="fa-solid fa-umbrella-beach"></i> ${esc(b.hutName)}</div>` : ""}</td>
           <td data-label="Date">${esc(b.date || "—")}${b.time ? " · " + esc(b.time) : ""}</td>
           <td data-label="Party">${esc(b.adults || 0)} adults, ${esc(b.children || 0)} kids</td>
           <td data-label="Status"><span class="status-pill ${cls}">${esc(status)}</span></td>
@@ -245,9 +269,9 @@
         const id = btn.dataset.id;
         const action = btn.dataset.action;
         try {
-          if (action === "confirm") await window.TBHKStore.updateBookingStatus(id, "Confirmed");
-          if (action === "cancel") await window.TBHKStore.updateBookingStatus(id, "Cancelled");
-          if (action === "delete") { if (confirm("Delete this booking permanently?")) await window.TBHKStore.deleteBooking(id); }
+          if (action === "confirm") { const r = await setStatus(id, "Confirmed"); if (!r.ok) return; }
+          if (action === "cancel") await setStatus(id, "Cancelled");
+          if (action === "delete") { if (confirm("Delete this booking permanently?")) await removeBooking(id); else return; }
           window.tbhkToast && window.tbhkToast("Booking updated", "success");
         } catch (e) {
           window.tbhkToast && window.tbhkToast("Couldn't update booking", "error");

@@ -2,7 +2,7 @@
    Strategy: precache the app shell, cache-first for images/fonts/CDN libs,
    network-first for pages (so updates show up), offline fallback page.
    Firebase / Firestore / Google API calls are never cached. */
-const VERSION = 'tbhk-v1.3.0';
+const VERSION = 'tbhk-v1.5.0';
 const SHELL = `${VERSION}-shell`;
 const RUNTIME = `${VERSION}-runtime`;
 

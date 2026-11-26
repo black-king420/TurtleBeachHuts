@@ -185,3 +185,20 @@ automatically) or **Move to front** on any picture. The first 8 pictures carry a
 See **SECURITY.md** for the audit, what was fixed, and the console steps only you can do (publish rules, restrict the API key,
 App Check, create the admin account). Libraries are now self-hosted in `/vendor`. New: package search & sort, a live
 "your selection" summary on the booking page, redesigned toast notifications, and dark-mode fixes (footer, booking calendar, hut chips).
+
+## Hut booking & the availability calendar
+1. **Guest/visitor:** the booking page shows a public calendar for the chosen hut. Days marked **Booked** are confirmed for someone else
+   (hatched, with a "Booked" tag); past days are greyed out. Visitors can look without an account; booking requires sign-in.
+2. **Member:** chooses a **hut**, a free date (click it on the calendar) and sends the request. It is **Pending** — pending requests do
+   not block the day. The member sees their own days on the calendar ("Pending" / "✓ Yours") and in *My bookings*.
+3. **Admin:** Bookings (or the booking panel) → **Confirm**. This reserves that hut + day on the public calendar. **Cancel** or **Delete** frees it again.
+   A day that is already booked cannot be approved a second time, and the database also refuses a new request for a booked day.
+4. **Admin → Calendar:** filter by hut, see approved days (🔒) and **Block a date** by hand for walk-ins, phone bookings or maintenance (Unblock any time).
+5. Under the hood: one public record per booked day in the Firestore collection `availability` (id `hutId_YYYY-MM-DD`). It holds **no guest details**.
+   **Republish `firebase/firestore.rules`** after updating — the booking and availability rules changed.
+
+## Design update (latest)
+- **Bug fixed:** the Home "Welcome" picture, the Home gallery strip and the Contact page map had collapsed to ~0 height (a card hover-stripe rule overrode Bootstrap's aspect-ratio spacer). They render at full size again.
+- **Booking confirmation:** ticket-style summary (hut, date, time, guests, package, reference), a 3-step "what happens next", and buttons to message Zeeshan on WhatsApp (details pre-filled), add the day to your calendar (.ics) and print.
+- **FAQ:** card accordion with smooth open/close, keyboard support (Tab, Enter/Space) and proper ARIA.
+- Home page no longer shows the newsletter box twice; the closed mobile "More" panel is hidden from keyboard/screen readers.

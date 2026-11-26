@@ -42,6 +42,9 @@
       }
       const sess = (() => { try { return JSON.parse(localStorage.getItem("tbhk-session") || "null"); } catch (e) { return null; } })();
       if (!sess || sess.provider === "guest") throw authErr();
+      if (data.hut && data.date && readLocal("tbhk-availability").some((a) => a.id === data.hut + "_" + data.date)) {
+        const e = new Error("That date is already booked."); e.code = "DATE_TAKEN"; throw e;
+      }
       const id = localId();
       const all = readLocal("tbhk-bookings");
       const record = { id, ...data, status: "Pending", uid: sess.uid, userEmail: sess.email || "", userName: sess.name || "", createdAt: new Date().toISOString() };
@@ -161,6 +164,69 @@
       const handler = (e) => { if (e.detail.key === "tbhk-messages") emit(); };
       window.addEventListener("tbhk-local-store-changed", handler);
       return () => window.removeEventListener("tbhk-local-store-changed", handler);
+    },
+
+    /* ----------------------------------------------------------------------
+       Availability — ONE public record per booked hut/day ("hut_YYYY-MM-DD").
+       It contains no guest details, so everyone can read it to see which days are taken.
+       Written only by an admin (when a booking is approved, or a date is blocked by hand).
+       ---------------------------------------------------------------------- */
+    async subscribeAvailability(cb) {
+      await whenReady();
+      if (isLive()) {
+        const { db, fns } = window.tbhkFirebase;
+        return fns.onSnapshot(fns.collection(db, "availability"), (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }))), () => cb([]));
+      }
+      const emit = () => cb(readLocal("tbhk-availability"));
+      emit();
+      const handler = (e) => { if (e.detail.key === "tbhk-availability") emit(); };
+      window.addEventListener("tbhk-local-store-changed", handler);
+      return () => window.removeEventListener("tbhk-local-store-changed", handler);
+    },
+
+    /** Mark a hut/day as taken. Returns {ok:true} or {ok:false, conflict:true, by:{…}} if somebody else already holds it. */
+    async blockDate({ hut, date, bookingId = "", source = "booking", note = "" }) {
+      await whenReady();
+      const id = hut + "_" + date;
+      if (isLive()) {
+        const { db, fns } = window.tbhkFirebase;
+        const ref = fns.doc(db, "availability", id);
+        const snap = await fns.getDoc(ref);
+        if (snap.exists()) {
+          const cur = snap.data();
+          return cur.bookingId && cur.bookingId === bookingId ? { ok: true, id } : { ok: false, conflict: true, by: cur };
+        }
+        await fns.setDoc(ref, { hut, date, bookingId, source, note });
+        return { ok: true, id };
+      }
+      const all = readLocal("tbhk-availability");
+      const ex = all.find((a) => a.id === id);
+      if (ex) return ex.bookingId && ex.bookingId === bookingId ? { ok: true, id } : { ok: false, conflict: true, by: ex };
+      all.push({ id, hut, date, bookingId, source, note });
+      writeLocal("tbhk-availability", all);
+      return { ok: true, id };
+    },
+
+    /** Free a hut/day — only if it is held by this booking (so another guest's day is never freed by mistake). */
+    async releaseDate({ hut, date, bookingId }) {
+      await whenReady();
+      const id = hut + "_" + date;
+      if (isLive()) {
+        const { db, fns } = window.tbhkFirebase;
+        const ref = fns.doc(db, "availability", id);
+        const snap = await fns.getDoc(ref);
+        if (snap.exists() && snap.data().bookingId === bookingId) await fns.deleteDoc(ref);
+        return;
+      }
+      const all = readLocal("tbhk-availability");
+      writeLocal("tbhk-availability", all.filter((a) => !(a.id === id && a.bookingId === bookingId)));
+    },
+
+    /** Admin: remove any block (e.g. a manual one). */
+    async removeAvailability(id) {
+      await whenReady();
+      if (isLive()) { const { db, fns } = window.tbhkFirebase; await fns.deleteDoc(fns.doc(db, "availability", id)); return; }
+      writeLocal("tbhk-availability", readLocal("tbhk-availability").filter((a) => a.id !== id));
     },
 
     async updateBookingStatus(id, status) {

@@ -59,7 +59,7 @@ service cloud.firestore {
       allow create: if isMember()
         && request.resource.data.keys().hasOnly([
             'name','phone','whatsapp','email','date','time','adults','children',
-            'package','request','coupon','status','createdAt','uid','userEmail','userName'])
+            'package','request','coupon','status','createdAt','uid','userEmail','userName','hut','hutName'])
         && request.resource.data.keys().hasAll(['name','phone','package','status','createdAt','uid'])
         && request.resource.data.uid == request.auth.uid                 // booking belongs to the signed-in member
         && isStr(request.resource.data.name, 1, 120)
@@ -73,11 +73,33 @@ service cloud.firestore {
         && optStr(request.resource.data, 'coupon', 40)
         && optStr(request.resource.data, 'userEmail', 254)
         && optStr(request.resource.data, 'userName', 120)
+        && optStr(request.resource.data, 'hut', 60)
+        && optStr(request.resource.data, 'hutName', 100)
+        // a hut/day that is already booked (approved by the admin) cannot be requested again
+        && (!('hut' in request.resource.data) || request.resource.data.hut == ''
+            || !('date' in request.resource.data) || request.resource.data.date == ''
+            || (request.resource.data.hut.matches('^[A-Za-z0-9_-]+$')
+                && request.resource.data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+                && !exists(/databases/$(database)/documents/availability/$(request.resource.data.hut + '_' + request.resource.data.date))))
         && request.resource.data.status == 'Pending'                   // can't self-confirm
         && request.resource.data.createdAt == request.time;              // server timestamp only
       // members see only their own bookings; admins see all
       allow read: if isAdmin() || (isMember() && resource.data.uid == request.auth.uid);
       allow update, delete: if isAdmin();
+    }
+
+    // ---------- availability: which hut/days are taken (public read; admin write; no guest details inside) ----------
+    match /availability/{availId} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['hut','date','bookingId','source','note'])
+        && request.resource.data.hut.matches('^[A-Za-z0-9_-]+$')
+        && request.resource.data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && availId == request.resource.data.hut + '_' + request.resource.data.date
+        && request.resource.data.source in ['booking','manual']
+        && optStr(request.resource.data, 'bookingId', 80)
+        && optStr(request.resource.data, 'note', 120);
+      allow delete: if isAdmin();
     }
 
     // ---------- contact messages (anyone can write to us, only admins can read) ----------

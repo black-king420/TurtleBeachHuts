@@ -75,6 +75,7 @@
         </div>
         <div class="bk-card">
           ${row('fa-solid fa-umbrella-beach', 'Package', `${esc(b.package || '—')} <em>${esc(priceOf(b.package))}</em>`)}
+          ${row('fa-solid fa-house-chimney', 'Hut', esc(b.hutName || ''))}
           ${row('fa-regular fa-calendar', 'Date', esc(b.date ? fmtLong(b.date) : '—'))}
           ${row('fa-regular fa-clock', 'Time', esc(b.time || ''))}
           ${row('fa-solid fa-user-group', 'Party', `${esc(b.adults || 0)} adults, ${esc(b.children || 0)} children <em>${guests} guests</em>`)}
@@ -116,12 +117,15 @@
     if (!b) return;
     try {
       if (act === 'Confirmed' || act === 'Cancelled') {
-        btn.disabled = true; await window.TBHKStore.updateBookingStatus(b.id, act); toast(`Booking ${act.toLowerCase()}`);
+        btn.disabled = true;
+        const r = await A.setStatus(b.id, act);
+        if (!r.ok) { btn.disabled = false; return; }
+        toast(act === 'Confirmed' ? 'Booking approved — date reserved on the calendar' : 'Booking ' + act.toLowerCase());
       } else if (act === 'delete') {
         if (!confirm('Delete this booking permanently?')) return;
-        await window.TBHKStore.deleteBooking(b.id); closeDrawer(); toast('Booking deleted');
+        await A.removeBooking(b.id); closeDrawer(); toast('Booking deleted');
       } else if (act === 'copy') {
-        const t = [`Booking ${b.id}`, `Guest: ${b.name}`, `Package: ${b.package}`, `Date: ${b.date || '—'} ${b.time || ''}`, `Party: ${b.adults || 0} adults, ${b.children || 0} kids`,
+        const t = [`Booking ${b.id}`, `Guest: ${b.name}`, `Package: ${b.package}`, b.hutName ? `Hut: ${b.hutName}` : '', `Date: ${b.date || '—'} ${b.time || ''}`, `Party: ${b.adults || 0} adults, ${b.children || 0} kids`,
           `Phone: ${b.phone || '—'}`, b.email ? `Email: ${b.email}` : '', b.request ? `Request: ${b.request}` : '', `Status: ${b.status || 'Pending'}`].filter(Boolean).join('\n');
         await navigator.clipboard.writeText(t); toast('Details copied');
       } else if (act === 'print') window.print();
@@ -137,41 +141,81 @@
   /* ======================================================== 2. CALENDAR VIEW */
   let cur = new Date(); cur.setDate(1);
   let selDay = iso(new Date());
+  let avail = [], calFilter = '';
+  const hutList = () => (window.TBHKContent ? window.TBHKContent.huts.current() : []);
+  const hutName = (id) => { const h = hutList().find((x) => x.id === id); return h ? h.name : id; };
+
+  function fillHutSelects() {
+    const opts = hutList().map((h) => `<option value="${esc(h.id)}">${esc(h.name)}</option>`).join('');
+    const f = $('#calHutFilter'); if (f) { const k = f.value; f.innerHTML = '<option value="">All huts</option>' + opts; f.value = k; }
+    const b = $('#blkHut'); if (b) { const k = b.value; b.innerHTML = opts; if (k) b.value = k; }
+  }
 
   function renderCal() {
     const grid = $('#calGrid'); if (!grid) return;
     const y = cur.getFullYear(), m = cur.getMonth();
     $('#calTitle').textContent = cur.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
-    const byDay = {};
-    A.bookings().forEach((b) => { if (b.date) (byDay[b.date] = byDay[b.date] || []).push(b); });
+    const byDay = {}, avDay = {};
+    A.bookings().filter((b) => !calFilter || b.hut === calFilter).forEach((b) => { if (b.date) (byDay[b.date] = byDay[b.date] || []).push(b); });
+    avail.filter((a) => !calFilter || a.hut === calFilter).forEach((a) => (avDay[a.date] = avDay[a.date] || []).push(a));
     const first = new Date(y, m, 1).getDay(), dim = new Date(y, m + 1, 0).getDate(), today = iso(new Date());
     let html = '';
     for (let i = 0; i < first; i++) html += '<div class="cal-cell empty"></div>';
     for (let d = 1; d <= dim; d++) {
       const key = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-      const list = byDay[key] || [];
+      const list = byDay[key] || [], av = avDay[key] || [];
       const dots = list.slice(0, 4).map((b) => `<i class="dot ${({ confirmed: 'green', cancelled: 'red' })[String(b.status || '').toLowerCase()] || 'gold'}"></i>`).join('');
-      html += `<button type="button" class="cal-cell${key === today ? ' today' : ''}${key === selDay ? ' sel' : ''}${list.length ? ' has' : ''}" data-day="${key}">
-        <span class="n">${d}</span>${list.length ? `<span class="dots">${dots}${list.length > 4 ? `<small>+${list.length - 4}</small>` : ''}</span><span class="cnt">${list.length}</span>` : ''}</button>`;
+      const manual = av.some((a) => a.source === 'manual');
+      html += `<button type="button" class="cal-cell${key === today ? ' today' : ''}${key === selDay ? ' sel' : ''}${list.length || av.length ? ' has' : ''}${av.length ? ' locked' : ''}${manual ? ' manual' : ''}" data-day="${key}">
+        <span class="n">${d}</span>${av.length ? `<i class="fa-solid fa-${manual ? 'ban' : 'lock'} lock" title="${manual ? 'Blocked' : 'Booked'}"></i>` : ''}
+        ${list.length ? `<span class="dots">${dots}${list.length > 4 ? `<small>+${list.length - 4}</small>` : ''}</span><span class="cnt">${list.length}</span>` : ''}</button>`;
     }
     grid.innerHTML = html;
-    renderDay(byDay[selDay] || []);
+    renderDay(byDay[selDay] || [], avDay[selDay] || []);
   }
-  function renderDay(list) {
+  function renderDay(list, av) {
     $('#calDayTitle').textContent = selDay ? fmtLong(selDay) : 'Select a day';
     const box = $('#calDayList');
-    if (!list.length) { box.innerHTML = '<div class="empty-state"><i class="fa-solid fa-umbrella-beach"></i>No bookings on this day.</div>'; return; }
-    box.innerHTML = list.map((b) => {
+    const avHtml = av.map((a) => {
+      const bk = a.bookingId && A.bookings().find((b) => String(b.id) === String(a.bookingId));
+      const who = a.source === 'manual' ? (a.note || 'Blocked by admin') : (bk ? bk.name : 'Approved booking');
+      return `<div class="av-item ${esc(a.source)}"><i class="fa-solid fa-${a.source === 'manual' ? 'ban' : 'lock'}"></i>
+        <div class="recent-main"><strong>${esc(hutName(a.hut))} — ${a.source === 'manual' ? 'Blocked' : 'Booked'}</strong><span>${esc(who)}</span></div>
+        ${a.source === 'manual' ? `<button type="button" class="btn-sm-tbhk" data-unblock="${esc(a.id)}"><i class="fa-solid fa-lock-open"></i> Unblock</button>` : '<span class="soft-chip">on calendar</span>'}</div>`;
+    }).join('');
+    const bkHtml = list.map((b) => {
       const st = String(b.status || 'Pending'), cls = ['pending', 'confirmed', 'cancelled'].includes(st.toLowerCase()) ? st.toLowerCase() : 'pending';
       return `<div class="recent-item row-click" data-open="${esc(b.id)}"><span class="recent-avatar">${esc((b.name || '?').trim().charAt(0).toUpperCase() || '?')}</span>
-        <div class="recent-main"><strong>${esc(b.name || 'Guest')}</strong><span>${esc(b.package || '—')}${b.time ? ' · ' + esc(b.time) : ''}</span></div>
+        <div class="recent-main"><strong>${esc(b.name || 'Guest')}</strong><span>${esc(b.hutName ? b.hutName + ' · ' : '')}${esc(b.package || '—')}${b.time ? ' · ' + esc(b.time) : ''}</span></div>
         <span class="status-pill ${cls}">${esc(st)}</span></div>`;
     }).join('');
+    box.innerHTML = (avHtml + bkHtml) || '<div class="empty-state"><i class="fa-solid fa-umbrella-beach"></i>Nothing booked on this day.</div>';
   }
-  $('#calGrid')?.addEventListener('click', (e) => { const c = e.target.closest('[data-day]'); if (c) { selDay = c.dataset.day; renderCal(); } });
+  $('#calGrid')?.addEventListener('click', (e) => { const c = e.target.closest('[data-day]'); if (c) { selDay = c.dataset.day; const bd = $('#blkDate'); if (bd) bd.value = selDay; renderCal(); } });
   $('#calPrev')?.addEventListener('click', () => { cur.setMonth(cur.getMonth() - 1); renderCal(); });
   $('#calNext')?.addEventListener('click', () => { cur.setMonth(cur.getMonth() + 1); renderCal(); });
   $('#calToday')?.addEventListener('click', () => { cur = new Date(); cur.setDate(1); selDay = iso(new Date()); renderCal(); });
+  $('#calHutFilter')?.addEventListener('change', (e) => { calFilter = e.target.value; renderCal(); });
+
+  // block a date by hand (walk-ins, phone bookings, maintenance)
+  $('#blkAdd')?.addEventListener('click', async () => {
+    const hut = $('#blkHut').value, date = $('#blkDate').value, note = $('#blkNote').value.trim();
+    if (!hut || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return toast('Choose a hut and a date to block.', 'error');
+    try {
+      const r = await window.TBHKStore.blockDate({ hut, date, source: 'manual', note });
+      if (!r.ok) return toast(`${hutName(hut)} is already booked or blocked on ${date}.`, 'error');
+      $('#blkNote').value = ''; toast(`${hutName(hut)} blocked on ${date}`);
+    } catch (err) { toast("Couldn't block that date", 'error'); }
+  });
+  $('#calDayList')?.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-unblock]'); if (!b) return;
+    try { await window.TBHKStore.removeAvailability(b.dataset.unblock); toast('Date is available again'); } catch (err) { toast("Couldn't unblock", 'error'); }
+  });
+
+  // live data: availability is public, so it can start right away; huts feed the pickers
+  if (window.TBHKStore) window.TBHKStore.subscribeAvailability((rows) => { avail = rows; renderCal(); });
+  if (window.TBHKContent) window.TBHKContent.huts.subscribe(() => { fillHutSelects(); renderCal(); });
+  const bdInit = $('#blkDate'); if (bdInit) bdInit.value = selDay;
 
   /* ========================================================== 3. TREND CHART */
   let trend = null;
